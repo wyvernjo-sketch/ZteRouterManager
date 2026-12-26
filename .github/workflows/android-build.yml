@@ -1,11 +1,15 @@
-name: Android CI
+name: Android CI & Release
 
 on:
   push:
     branches: [ main, master ]
+    tags: [ 'v*' ]
   pull_request:
     branches: [ main, master ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -21,19 +25,32 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Run unit tests
+      - name: Run unit tests & build compact release APK
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon testDebugUnitTest
-
-      - name: Build compact release APK
-        run: ./gradlew --no-daemon assembleRelease
+          ./gradlew --no-daemon testDebugUnitTest assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk ZteRouterManager.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: ZteRouterManager-apk
-          path: app/build/outputs/apk/release/app-release.apk
+          path: ZteRouterManager.apk
+
+      - name: Publish GitHub Release on version tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "${{ github.ref_name }} — تحكم راوتر ZTE للأندرويد"
+          files: ZteRouterManager.apk
+          body: |
+            إصدار جاهز من تطبيق **تحكم الراوتر (ZTE Router Manager)** بالعربي (RTL) مع Kotlin وJetpack Compose.
+
+            ### المحتويات:
+            - `ZteRouterManager.apk` (حجم مضغوط ~1.4 MB بـ R8، موقّع وجاهز للتثبيت المباشر على الأندرويد).
+            - دعم راوترات ZTE الحديثة (Lua: H188A / H168N V3.5 / H288A / H168A / F6600P) والكلاسيكية (.gch: H108N / H168N V3.1).
+            - وضع تجريبي كامل (Demo Mode) لاختبار كل المزايا بأمان.
+            - تغيير اسم وباسوورد الواي فاي + إخفاء الشبكة + QR Code.
+            - قطع/تشغيل النت عن أي جهاز (MAC Filter).
+            - حجب المواقع الإباحية بضغطة (Cloudflare Family / OpenDNS FamilyShield / AdGuard Family) + حظر دومينات (URL Filter).
+            - سجل تشخيص بدون كلمات سر + صفحة الراوتر الرسمية المدمجة (WebView).
